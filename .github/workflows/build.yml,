@@ -1,0 +1,31 @@
+name: psp
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set +e
+          unzip -o ./*.zip -x '.github/*'
+          mkdir -p out
+          rm -f out/*
+          docker run --rm -v "$PWD:/b" -w /b pspdev/pspdev sh -c "apk add --no-cache make >/dev/null; make" > out/build.log 2>&1
+          echo "build exit=$?" >> out/build.log
+          if [ -f EBOOT.PBP ]; then
+            if grep -aq ForKernel EBOOT.PBP; then
+              echo "KERNEL IMPORT FOUND" >> out/build.log
+            else
+              cp EBOOT.PBP out/
+            fi
+          fi
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git add -f out
+          git commit -m "build results [skip ci]"
+          git push
